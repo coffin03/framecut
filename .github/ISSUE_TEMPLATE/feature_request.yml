@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest an idea for FrameCut
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas welcome! FrameCut is pre-1.0, so this is the right time to shape direction.
+        Please check the [Roadmap](https://github.com/coffin03/framecut#roadmap) first — your idea may already be planned.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Is your feature request related to a problem?
+      description: A clear description of what the problem is, e.g. "I can't do X because Y".
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Describe the solution you'd like
+      description: What you want to happen, and how you imagine the workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Any alternative solutions or features you've considered.
+    validations:
+      required: false
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Screenshots, mockups, or references from other editors that do this well.
+    validations:
+      required: false

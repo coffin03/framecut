@@ -1,205 +1,200 @@
 # FrameCut
 
-开源的跨平台视频剪辑器，对标剪映的工作流。M0 技术验证已通过，当前进入 **M1 开发阶段**（M1-1 ~ M1-5 已完成）。
+[English](README.md) | [中文](README.zh-CN.md)
 
-## M0 要验证什么
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen)](https://nodejs.org)
+[![Browsers](https://img.shields.io/badge/Chrome%2FEdge-114%2B-orange)](https://caniuse.com/webcodecs)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](https://www.electronjs.org)
+[![Status](https://img.shields.io/badge/status-M1%20complete-brightgreen)](https://github.com/coffin03/framecut/milestones)
 
-| Spike | 验证点 | 入口 |
-| --- | --- | --- |
-| 解码 | mp4box.js 解封装 + WebCodecs 逐帧解码、随机定位、内存 | 「1. 解码」页 |
-| 合成 | PixiJS / WebGL 三图层变换、透明度、混合模式下的帧率 | 「2. 合成」页 |
-| Web 导出 | VideoEncoder + AudioEncoder + mp4-muxer 产出可播放 MP4 | 「3. Web 导出」页 |
-| 桌面导出 | Electron + FFmpeg 进程调用、编码器可用性、渲染耗时 | 「4. 桌面 / FFmpeg」页 |
+An open-source, cross-platform video editor that brings a CapCut-style workflow to the
+web and the desktop. FrameCut decodes video in the browser with WebCodecs, composites
+frames on Canvas, and exports finished MP4s either fully in-browser or through a local
+FFmpeg — sharing one timeline model across both paths.
 
-关键验收：**同一份时间线 JSON 既能被 Web 合成器消费，也能被 FFmpeg 消费**。M0 阶段先分别跑通两条链路，数据模型定义在 `packages/core`。
+M0 technical validation is complete, and the **M1 milestone (M1-1 ~ M1-5) is done**:
+timeline editing, real-time preview, media import, project management, and video export
+all work end to end.
 
-## 目录结构
+## Features
 
-```
-apps/web              正式 Web 应用（Vue 3 + Vite + TS）
-apps/web-spike        M0 浏览器端验证页（保留作参考）
-apps/desktop-spike    Electron 壳，调用本地 FFmpeg
-packages/core         时间线模型、求值逻辑、编辑操作、示例工程
-scripts/make-assets   生成测试素材
-```
+**Timeline editing**
 
-## 快速开始
+- Click to select clips and inspect in / out / duration in the property panel
+- Drag clips across same-type tracks with automatic collision avoidance; trim by dragging clip edges
+- Horizontal wheel panning, `Ctrl + wheel` cursor-anchored zoom, plus a CapCut-style
+  logarithmic zoom slider (4–400 px/s)
+- `Space` play / pause, `Ctrl+B` split at playhead, `Delete` remove,
+  `Ctrl+Z` / `Ctrl+Shift+Z` / `Ctrl+Y` undo / redo, `← / →` frame nudge
+- Projects auto-persist to localStorage; pure-function edit ops
+  (`addClip` / `removeClip` / `splitClip` / `trimClip` / `moveClip`) live in `packages/core`
 
-要求 Node 20+、Chrome / Edge 114+（需要 WebCodecs）。
+**Preview player**
+
+- mp4box.js demuxing + WebCodecs `VideoDecoder` on-demand frame fetching with GOP-aware
+  seeking (same-GOP forward-only, rewind to nearest keyframe on jumps)
+- `layersAt(project, playhead)` resolves the current frame; Canvas 2D composites at the
+  project resolution
+- Live position / scale / rotation, opacity, fades, blend modes
+  (normal / multiply / screen / add / overlay) and scale keyframes
+- Direct canvas manipulation: click to select, drag to move, corner handles to scale,
+  bottom knob to rotate (Shift snapping) — one gesture counts as one undo step
+- `requestAnimationFrame` playhead with a latest-frame-priority render queue that drops
+  intermediate frames when decoding falls behind
+- Per-clip hidden `<audio>` elements synced to the playhead with playback rate, volume
+  and fade keyframes; automatic muting on pause / drag / mute
+
+**Media library**
+
+- Click-to-import and drag-and-drop file panels; batch imports run sequentially
+- mp4box.js parses duration / dimensions / codec; first frame decoded into a 320 px
+  thumbnail via WebCodecs; pure-audio files get duration and a peak waveform cover
+- Original bytes persist in browser OPFS (`framecut-media/`), metadata and thumbnails in
+  localStorage — everything survives a refresh
+- Double-click or `+` to append at the playhead, or drag straight onto the timeline
+  (missing track types are created automatically; audio only lands on audio tracks)
+- All media references use an `opfs:` prefix, so the preview chain never branches on source
+
+**Media pipeline**
+
+- Import, waveform analysis and filmstrip generation run in one serialized background
+  task queue with live progress and failure reasons
+- Audio waveforms: 100 peak bins per second, canvas draws only visible pixel columns,
+  cached in OPFS (`wave-*.json`)
+- Video filmstrips: 8 evenly sampled frames per clip at 160 px JPEG, cached in OPFS
+- Missing-media detection and relinking: broken `opfs:` references are surfaced on the
+  clips, the property panel and the top bar; relinking re-imports in place and keeps undo
+- Desktop-only 720p editing proxy: importing above-720p video in Electron also transcodes
+  a 720p H.264 proxy for preview / filmstrip — export always reads the original
+
+**Project management**
+
+- Every edit goes through one `commit` (project snapshot + selection), 100-step history,
+  redo cleared on new edits
+- Export / import projects as `<name>-<date>.framecut.json` with structural validation
+
+**Export**
+
+- Web: per-frame compositing with `layersAt` + `drawComposite`, H.264 via `VideoEncoder`,
+  mixed 48 kHz stereo AAC via `AudioEncoder`, muxed to MP4 with mp4-muxer
+- Desktop: the same compositing feeds RGBA frames over IPC into a local FFmpeg process
+  (`libx264 -preset veryfast -crf 20 -pix_fmt yuv420p`, `aac 128k`, `-shortest`,
+  `-movflags +faststart`), writing directly to the Downloads folder with `drain` backpressure
+
+## Quick Start
+
+Requires Node 20+ and Chrome / Edge 114+ (WebCodecs).
 
 ```bash
 pnpm install
-pnpm assets      # 生成 1080p / 4K / 音频测试素材
-pnpm dev         # http://localhost:5174（正式 Web 应用）
-pnpm dev:spike   # http://localhost:5173（M0 验证页）
+pnpm assets      # generate 1080p / 4K / audio test assets
+pnpm dev         # http://localhost:5174 — production web app
+pnpm dev:spike   # http://localhost:5173 — M0 validation pages
 ```
 
-M1-1 支持的操作：
-
-- 点击选中片段，右侧查看起点 / 入点 / 时长等属性；
-- 拖拽片段移动（可跨同类型轨道，自动避让相邻片段）；
-- 拖动片段左右边缘裁剪；
-- 滚轮横向平移，`Ctrl + 滚轮` 以光标为锚点缩放，工具栏右端的剪映风格滑杆可连续缩放（对数刻度 4–400 px/s）；
-- 空格播放 / 暂停，`Ctrl+B` 在播放头分割，`Delete` 删除，`Ctrl+Z` 撤销，`Ctrl+Shift+Z` / `Ctrl+Y` 重做，`←/→` 逐帧微调；
-- 工程自动写入 localStorage，刷新后保留。
-
-时间线编辑是 `packages/core` 里的纯函数（`addClip` / `removeClip` / `splitClip` / `trimClip` / `moveClip`）；撤销/重做直接对这些不可变结果做快照，桌面端也能复用。
-
-M1-2 预览播放器：
-
-- mp4box.js 解封装 + WebCodecs `VideoDecoder` 按需取帧，同一 GOP 内只进不退，跳转时回退到最近关键帧重解；
-- `layersAt(project, playhead)` 求出当前帧图层，Canvas 2D 按工程分辨率合成；
-- 变换（位置 / 缩放 / 旋转）、不透明度、淡入淡出、混合模式（normal / multiply / screen / add / overlay）与缩放关键帧实时生效；
-- 预览画布支持直接操作：点击选中片段，拖动移动，四角手柄缩放、框底圆钮旋转（Shift 吸附），几何规则与合成器一致，一次拖拽只占一步撤销；
-- 播放头由 `requestAnimationFrame` 推进，渲染采用“最新优先”队列，解码慢时丢掉中间帧；
-- 预览声音：每个发声片段对应一个隐藏 `<audio>` 元素（视频片段也用它播声音），按播放头同步 `currentTime`、倍速、音量与淡入淡出，音量关键帧与画面关键帧同样实时生效；轨道静音、片段离开播放头、拖动播放头与暂停时自动静音，OPFS 素材经 blob URL 播放；
-- 状态栏 `播放中 · N fps` 统计的是实际换上的新帧，不是绘制循环次数。
-
-M1-3 素材导入：
-
-- 左侧「素材库」支持**点击导入**和**把视频 / 音频文件拖入面板**，批量导入按顺序执行；
-- 导入时 mp4box.js 解析时长 / 宽高 / 编码，WebCodecs 解首帧生成 320px 缩略图；纯音频用 `decodeAudioData` 取时长，并把峰值画成波形封面；
-- 原始文件写入浏览器 OPFS（`framecut-media/` 目录），素材元数据与缩略图写入 localStorage，刷新后素材卡片和工程里的引用都还在；
-- 卡片支持**双击 / 点「+」加到播放头**，也可以**直接拖到时间线**，落点时间与目标轨道按鼠标位置计算（没有对应轨道时自动新建一条，音频只会落到音频轨）；
-- 素材引用统一走 `opfs:` 前缀，`VideoSource` 直接从 OPFS 读字节，预览链路不需要区分来源。
-
-M1-3+ 素材增强（任务队列 + 音频波形 + 视频胶片条）：
-
-- 导入、波形分析、胶片条生成等耗时工作进入统一后台任务队列，串行执行，右上角实时显示进度、完成与失败原因；
-- 音频轨片段用 `OfflineAudioContext.decodeAudioData` 解出音轨，按每秒 100 个 bin 抽峰值，Canvas 只遍历可见像素列绘制真实波形；
-- 峰值写入 OPFS 缓存（`wave-*.json`），刷新后直接读缓存，不再重复解码；没有音轨或解码失败时静默跳过；
-- 波形按源时间映射，裁剪、倍速、缩放变化后仍与片段内容对齐；
-- 纯音频文件（MP3 / WAV / M4A / AAC / OGG / FLAC）单独走导入分支：解出 PCM 后同时得到时长、波形封面与时间线波形，峰值直接进内存和 OPFS 缓存，不再二次解码；
-- 音频素材 `kind` 为 `audio`、宽高为 0，`layersAt` 只取视频轨，因此不会进入预览合成；导出混音按所有非图片片段收集，音频轨自然参与；
-- 视频轨每个素材用 `VideoSource` 均匀抽 8 帧、压成 160px JPEG，按片段高度铺成胶片条，格子内容按源时间选取；
-- 胶片条同样写入 OPFS 缓存（`film-*.json`）；取帧失败时写空标记，避免每次刷新重复解码，任务会显示失败原因；
-- **素材丢失检测与重新定位**：启动和每次工程 / 素材库变化后，用 OPFS `getFileHandle` 检查所有 `opfs:` 引用，文件不存在时顶栏显示「N 个素材丢失」，素材卡片封面变暗并出现「重新定位」，时间线对应片段画红色虚线蒙层与「素材丢失」角标；选中片段时属性面板也会给出重新定位入口；
-- 重新定位会重新导入新文件（走任务队列），沿用原素材卡片的 id，并把工程里所有指向旧引用的片段改为新素材，超出新素材时长的部分自动裁剪；整个替换走 `history.commit`，可以撤销；
-- 已检查过的引用会缓存在内存，删除素材时精确失效，避免每次编辑都重复访问 OPFS。
-- **桌面端 720p 编辑代理**：在 Electron 里导入高于 720p 的视频时，除了原片写入 OPFS，还会调用本机 FFmpeg 额外转一份 720p H.264 代理（`scale=-2:720`，veryfast / crf 23，只保留画面不带音轨），代理文件同样写进 OPFS，卡片封面左下角出现「代理」角标；
-- 代理只服务预览与胶片条：`PreviewStage` 与胶片条抽帧都通过 `playbackRef(ref)` 取代理引用，导出链路（Web / 桌面）完全不经过代理，始终读原片，画质不受影响；
-- 代理映射只存在内存，刷新后由素材条目的 `proxyRef` 重建，并逐个校验 OPFS 里代理文件是否还在；代理缺失或解码失败时预览自动回退原片，不会黑屏；
-- 浏览器没有 FFmpeg 桥，导入时直接跳过代理生成，所有素材按原片解码；重新定位素材会丢弃旧代理与映射。
-
-M1-4 工程能力（撤销 / 重做 / 工程文件）：
-
-- 新增 / 删除 / 分割 / 移动 / 裁剪 / 重置示例都走统一的 `commit`，记录「工程快照 + 选中片段」，撤销栈上限 100 步；
-- 新编辑会清空重做栈；撤销 / 重做后选中状态一并恢复，自动暂停播放；
-- 工具栏「撤销 / 重做」按钮带禁用态，快捷键 `Ctrl+Z`、`Ctrl+Shift+Z`、`Ctrl+Y`，输入框内保留原生文本撤销；
-- 工具栏「导入 / 导出」：导出为 `<工程名>-<日期>.framecut.json`，包含完整时间线；导入时校验结构并补齐缺失字段，非法文件在顶部提示且不改变当前工程，导入操作本身可以撤销；
-- 工程只保存素材引用，跨设备使用时需要同时带上素材文件（Web 端是 OPFS）；文件缺失时对应片段会标红提示「素材丢失」，可在素材卡片或属性面板重新定位，替换后引用、波形与胶片条都会重建；
-- 历史只存在内存，刷新后工程状态保留、撤销历史清空。
-
-M1-5 视频导出：
-
-- 工具栏「导出视频」按当前工程逐帧合成并编码，输出 `<工程名>-<日期>.mp4`；
-- 合成与预览共用 `layersAt` + `drawComposite`，位置 / 缩放 / 旋转 / 透明度 / 淡入淡出 / 混合模式 / 关键帧与预览一致；
-- 视频用 `VideoEncoder` 编 H.264，音频把时间线上所有片段（含视频素材自带的音轨）用 `decodeAudioData` 解码后混音，应用音量、淡入淡出与倍速，再编 AAC 48kHz 双声道；静音轨与无音轨素材自动跳过；
-- 导出串行逐帧执行，进度进入任务中心（视频 0–80%，音频 80–98%，封装收尾），期间按钮置灰；导出使用点击瞬间的工程快照，不受后续编辑影响；
-- 完成后自动下载，顶栏提示分辨率与体积；失败原因同样显示在顶栏。
-
-桌面端（Electron）导出：检测到 preload 注入的桌面桥后，同一个「导出视频」按钮改为调用本机 FFmpeg。
-
-- 渲染进程仍然用 `layersAt` + `drawComposite` 逐帧合成，音轨用 `mixAudio` 混成 48kHz 双声道，再编码成 16bit WAV；主进程只负责把 RGBA 帧灌进 `ffmpeg` 的 stdin、把 WAV 作为第二路输入，不重复实现时间线求值；
-- FFmpeg 参数：`libx264 -preset veryfast -crf 20 -pix_fmt yuv420p`，有音频时 `aac 128k` + `-shortest`，输出 `-movflags +faststart`；H.264 需要偶数分辨率，工程宽高为奇数时直接报错；
-- 输出直接落到系统下载目录（`<工程名>-<日期>.mp4`，重名自动加 `-2`、`-3`），不再触发浏览器下载，顶栏提示分辨率与体积，鼠标悬停可看到完整路径；
-- 逐帧 RGBA 通过 IPC 传递，主进程按 `drain` 回压，临时 WAV 放在独立临时目录，成功或取消后都会清理。
-
-桌面端（先启动 dev server，再开另一个终端）：
+Desktop app (Electron shell + local FFmpeg), in a second terminal:
 
 ```bash
 pnpm desktop
 ```
 
-如果 Electron 或 FFmpeg 下载慢，可先设置镜像：
+If Electron or FFmpeg downloads are slow, set a mirror first:
 
 ```bash
 set ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
 ```
 
-若 `pnpm install` 提示 `Ignored build scripts: electron, esbuild, ffmpeg-static`，说明二进制没落地，执行一次 `pnpm rebuild electron esbuild ffmpeg-static`。
+If `pnpm install` reports `Ignored build scripts: electron, esbuild, ffmpeg-static`,
+run `pnpm rebuild electron esbuild ffmpeg-static` once.
 
-FFmpeg 解析顺序：`FRAMECUT_FFMPEG` 环境变量 → `ffmpeg-static` → 系统 PATH。
+FFmpeg resolution order: `FRAMECUT_FFMPEG` env var → `ffmpeg-static` → system PATH.
 
-## 实测数据
+Prebuilt Windows installers and portable binaries are attached to every
+[GitHub Release](https://github.com/coffin03/framecut/releases).
 
-测试机：Windows 11，Intel Arc 集显（ANGLE / D3D11），Chrome 系内核，FFmpeg 6.1.1。
+## Architecture
 
-| 项目 | 1080p | 4K | 备注 |
+pnpm monorepo:
+
+```
+apps/web              production web app (Vue 3 + Vite + TypeScript)
+apps/web-spike        M0 browser validation pages (kept for reference)
+apps/desktop-spike    Electron shell: local draft storage, FFmpeg export, editing proxy
+packages/core         timeline model, evaluation logic, edit operations, sample project
+scripts/make-assets   test asset generation
+```
+
+The key invariant from M0: **one timeline JSON is consumed by both the web compositor
+and FFmpeg**. The web app owns all UI, preview and compositing code; the desktop shell
+only adds local file access, the FFmpeg process bridge and proxy transcoding.
+
+## Benchmarks
+
+Test machine: Windows 11, Intel Arc iGPU (ANGLE / D3D11), Chromium-based browser,
+FFmpeg 6.1.1.
+
+| Metric | 1080p | 4K | Note |
 | --- | --- | --- | --- |
-| 解封装耗时 | 8 ms | 6 ms | 解析整个文件 moov |
-| 解码帧率 | 102.5 fps | 42.9 fps | 各取前 150 帧 |
-| 首帧耗时 | 46 ms | 171 ms | 从 decode 调用到首帧上屏 |
-| 随机定位耗时 | 37 ms | 50 ms | 定位到 3.0s，含关键帧回退 |
-| JS 堆占用 | 72 MB | 152 MB | 解码场景；三轨合成 107 MB |
-| 三轨合成平均 FPS | 99.4 fps | — | 3 层 1080p，最差帧 11 ms |
-| Web 导出实时倍率 | 1.43× | 未测 | 1080p30 / 5s → 559 KB（H.264 + AAC） |
-| FFmpeg 导出实时倍率 | 3.8× | 未测 | 1080p30 / 5s → 4.77 MB，耗时 1.32s |
-| 音画偏移 | 未测 | 未测 | Web 导出音轨已可解码播放 |
+| Demux (mp4box.js, full moov) | 8 ms | 6 ms | |
+| Decode rate | 102.5 fps | 42.9 fps | first 150 frames |
+| First frame latency | 46 ms | 171 ms | decode call → on screen |
+| Random seek | 37 ms | 50 ms | to 3.0s incl. keyframe rewind |
+| JS heap (decoding) | 72 MB | 152 MB | three-track composite: 107 MB |
+| 3-layer composite avg FPS | 99.4 fps | — | worst frame 11 ms |
+| Web export real-time factor | 1.43× | n/a | 1080p30 / 5s → 559 KB |
+| FFmpeg export real-time factor | 3.8× | n/a | 1080p30 / 5s → 4.77 MB in 1.32 s |
 
-M0 结论：四条链路（解封装+解码 / WebGL 合成 / WebCodecs 编码封装 / Electron+FFmpeg）全部跑通，浏览器与桌面后端耗时均满足实时预览需求。
+M1-2 (production web app, hardware decoding):
 
-M1-2 实测（同样的测试机，正式 Web 应用，使用硬件解码）：
+| Metric | 1080p | 4K |
+| --- | --- | --- |
+| Sequential frame fetch (avg) | 2.5 ms | 10.4 ms |
+| Cross-GOP seek (worst) | 55.6 ms | 248.8 ms |
+| Playback new-frame rate | 27–31 fps | — |
 
-| 项目 | 1080p | 4K | 备注 |
-| --- | --- | --- | --- |
-| 连续取帧平均耗时 | 2.5 ms | 10.4 ms | 连续 24 帧，含解封装缓存命中 |
-| 单点跳转最慢 | 55.6 ms | 248.8 ms | 跨 GOP 从关键帧重解 |
-| 播放实际新帧率 | 27–31 fps | — | 30fps 素材，界面读数不再虚高 |
+M1-5 export (35s sample project, 1080p30, 3 video layers + audio): ~71s wall time
+(0.49× real-time), 31.1 MiB output, H.264 High + AAC LC 48 kHz stereo; FFmpeg decodes
+the result with exit code 0. The desktop FFmpeg path does the same 10s project in ~36.6s
+(0.27× real-time) at 4.6 MiB.
 
-调优过程中确认了两个必须遵守的约束：硬件解码器同时“存活”的 `VideoFrame` 约 10 个，未 `close` 的帧占满缓冲后解码输出会整体停住；因此缓存与预读分别限制为 3 帧和 1 帧。另外缓存淘汰必须按插入顺序，按时间戳淘汰会在向后跳转后误删刚解出的新帧。
+## Roadmap
 
-M1-5 实测（示例工程 35s / 1080p30 / 3 层画面 + 音频）：
+- **M0 — technical validation (done)**: demuxing + decoding, WebGL compositing,
+  WebCodecs encode + mux, Electron + FFmpeg — all four chains verified.
+- **M1 — editing experience (done)**: timeline kernel + Canvas UI, preview player,
+  media import, task queue / waveforms / filmstrips / relinking / editing proxy,
+  undo / redo / project files, web + desktop export.
+- **M2 — next**: WebGL compositor replacing Canvas 2D, filters (LUT / blur and friends),
+  transitions, subtitles, track management. Codec patents and FFmpeg's LGPL/GPL
+  licensing must be settled before any stable release.
 
-| 项目 | 结果 |
-| --- | --- |
-| 导出耗时 | 约 71s（0.49× 实时） |
-| 输出体积 | 31.1 MiB（7.4 Mbps） |
-| 视频 | H.264 High，1920×1080，30fps |
-| 音频 | AAC LC，48kHz 双声道，128kbps，实测 -19.0 dB 均值 |
-| 解码校验 | FFmpeg 完整解码退出码 0，无错误 |
+## Known Limitations
 
-桌面端 FFmpeg 实测（示例工程 10s / 1080p30 / 3 层画面 + 音频，Electron 33）：
+- MP4 / MOV containers only; decoding fails when WebCodecs lacks HEVC support.
+- Preview requires WebCodecs — Chrome / Edge 114+ only. Compositing is Canvas 2D; no
+  filters yet (WebGL switch is planned for M2).
+- Preview audio uses hidden `<audio>` elements, so playback-rate changes also shift pitch;
+  blocked autoplay or decode failures stay silent while video continues.
+- Hardware decoders keep ~10 live `VideoFrame`s, so the frame cache is capped at 3 frames
+  and long jumps re-decode from a keyframe (~250 ms worst case at 4K).
+- Video: MP4 / MOV / M4V. Audio: whatever the browser can decode (MP3 / WAV / M4A / AAC /
+  OGG / FLAC). 512 MB per-file cap; files are read fully into memory.
+- The 720p editing proxy is desktop-only (no FFmpeg bridge in the browser); proxy
+  generation adds import time and OPFS disk usage and carries no audio track.
+- Filmstrips are 8-frame approximations — heavy zoom repeats the same frame.
+- Media bytes, waveform and filmstrip caches live in OPFS and are lost when browser data
+  is cleared; metadata and thumbnails live in localStorage and can hit quota.
+- Export is H.264 + AAC only, serialized per frame (~0.5× real-time on web, ~0.27× on
+  desktop). No audio panning, audio filters or video filters are applied on export.
+- Timeline has no track create / delete, transitions or subtitles yet.
 
-| 项目 | 结果 |
-| --- | --- |
-| 导出耗时 | 约 36.6s（0.27× 实时，逐帧 RGBA 走 IPC + libx264 veryfast） |
-| 输出体积 | 4.6 MiB（3.9 Mbps） |
-| 视频 | H.264 High，1920×1080，30fps |
-| 音频 | AAC LC，48kHz 双声道，128kbps，实测 -18.8 dB 均值 |
-| 解码校验 | FFmpeg 完整解码退出码 0，无错误；3.0s 抽帧确认主画面 + 画中画合成正确 |
-| 输出路径 | `下载/M0 验证工程-<日期>.mp4` |
+## Contributing
 
-## M1 路线
+See [CONTRIBUTING.md](CONTRIBUTING.md). Please also read our
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
-- **M1-1 时间线内核 + Canvas UI（已完成）**：纯函数编辑操作、自绘标尺/轨道/片段/播放头、拖拽/裁剪/缩放、localStorage 持久化。
-- **M1-2 预览播放器（已完成）**：mp4box.js 解封装 + WebCodecs 取帧，Canvas 2D 合成，播放头驱动预览，时间线属性实时生效。
-- **M1-3 素材导入（已完成）**：点击 / 拖拽导入本地视频，解析元数据与首帧缩略图，文件写入 OPFS 持久化，素材库支持点击、双击与拖拽加入时间线。
-- **M1-3+ 素材增强（已完成）**：任务队列、音频波形、视频胶片条、纯音频导入、素材丢失检测与重新定位、桌面端 720p 编辑代理。
-- **M1-4 工程能力（已完成）**：撤销 / 重做、工程 JSON 导入 / 导出。
-- **M1-5 导出（已完成）**：Web 端按工程 JSON 逐帧合成，H.264 + AAC 封装为 MP4；桌面端同一套合成逻辑，逐帧 RGBA 交给本机 FFmpeg 编码，直接落盘到下载目录。
+## License
 
-素材策略：桌面端照抄剪映的**引用原片，不拷贝文件**，高清素材额外生成 720p 代理（预览 / 胶片条读代理，导出读原片），并缓存缩略图与波形；启动时检测丢失并提示重新定位。Web 端没有稳定的本地路径，改为把原片字节写入 OPFS 并按 `opfs:` 引用，缩略图与元数据存在 localStorage，浏览器里不生成代理；两者共用同一套时间线 JSON，`ref` 的类型由端上的 `VideoSource` 解析。
-
-## 已知限制
-
-- 只处理 MP4 / MOV 封装，WebCodecs 不支持 HEVC 时解码会失败。
-- 预览依赖 WebCodecs，仅 Chrome / Edge 114+ 可用；合成走 Canvas 2D，滤镜（LUT / 模糊等）尚未实现，等 M2 再切 WebGL。
-- 预览声音走隐藏 `<audio>` 元素，倍速播放时音调会随之变化（未做变调处理）；遇到浏览器自动播放限制或解码失败时保持静默、画面继续。
-- 受硬件解码器存活帧数限制，帧缓存只有 3 帧，远距离跳转需要从关键帧重解（4K 最慢约 250 ms）。
-- 视频只支持 MP4 / MOV / M4V；音频支持浏览器能解码的常见格式（MP3 / WAV / M4A / AAC / OGG / FLAC），设备不支持的编码会在导入时提示转换。单个文件上限 512 MB，且解析时会把整个文件读入内存。
-- 720p 代理只在桌面端生成：浏览器没有 FFmpeg，Web 端所有素材按原片解码，4K 预览仍受硬件解码能力限制；桌面端代理会额外占用一份磁盘（OPFS）空间，导入时同步转码，长素材导入会明显变久，且代理不带音轨（预览本身无声）。桌面端代理已用脚本化真机验证（Electron + 真实 ffmpeg-static）跑通「导入 1080p → 转 720p 代理 → 写入 OPFS → 预览 / 胶片条只读代理 → 删除时清理代理文件」；尚未覆盖的是原生文件选择对话框本身（验证脚本用测试 preload 直接映射磁盘路径）。
-- 胶片条是每个素材 8 帧的近似，高倍放大时会重复同一帧。
-- 纯音频参与预览发声、时间线波形与导出混音；音频片段可在音频轨之间拖动，但不能拖到视频轨。
-- 素材文件与波形 / 胶片条缓存都存在 OPFS，清理浏览器数据后会全部丢失；丢失检测只检查 `opfs:` 引用，工程内自带的 `assets/` 相对路径不参与检查。重新定位后旧引用留下的 `wave-*` / `film-*` 缓存仍占空间，暂不自动清理。
-- 素材元数据与缩略图存 localStorage，导入很多素材时可能接近配额，超出后静默失败。
-- 从素材库删除素材只清理 OPFS 与卡片，时间线上引用它的片段不会自动删除，会标记为素材丢失，可重新定位恢复或手动删除片段。
-- Web 端导出仅 H.264 + AAC，4K 依赖设备硬编能力；导出为串行逐帧，1080p 约 0.5× 实时。
-- 桌面端导出依赖本机 FFmpeg（`FRAMECUT_FFMPEG` / `ffmpeg-static` / PATH），输出固定为 H.264 + AAC，宽高必须是偶数；逐帧 RGBA 经 IPC 传输，1080p 约 0.27× 实时，长片导出较慢。
-- 导出音频只处理音量、淡入淡出与倍速，没有声像和音频滤镜；视频滤镜尚未实现，因此导出不含滤镜。
-- 时间线暂不支持轨道增删、转场、字幕。
-- 编解码专利与 FFmpeg 的 LGPL/GPL 许可需在正式版本前处理，见后续计划。
-
-## 许可
-
-MIT，见 [LICENSE](./LICENSE)。FFmpeg 以独立进程调用，使用 LGPL 构建以避免传染。
+[MIT](LICENSE). FFmpeg runs as a separate process built against LGPL to avoid
+copyleft contamination.

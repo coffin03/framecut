@@ -1,0 +1,71 @@
+name: Bug report
+description: Report a problem with FrameCut
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please fill in as much detail as you can.
+        Check the [Known Limitations](https://github.com/coffin03/framecut#known-limitations) first — your issue may already be documented there.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps to reproduce the behavior.
+      placeholder: |
+        1. Import a 1080p MP4
+        2. Drag it to the timeline
+        3. Press Space
+        4. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where does it happen?
+      options:
+        - Web app (Chrome / Edge)
+        - Desktop app (packaged build)
+        - Desktop app (dev mode, pnpm desktop)
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: FrameCut version
+      description: The release version or tag you are running (e.g. v0.1.0).
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS version, browser + version, GPU if relevant, FFmpeg version if desktop.
+      placeholder: "Windows 11 23H2, Chrome 131, Intel Arc iGPU, FFmpeg 6.1.1"
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Sample media / project file
+      description: |
+        If the bug depends on a specific file, attach it or describe its properties
+        (container, codec, resolution, frame rate, duration, size).
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Browser console output, or desktop logs. Paste what you can.
+      render: shell
+    validations:
+      required: false

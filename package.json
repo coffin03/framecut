@@ -1,8 +1,8 @@
 {
   "name": "framecut",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
-  "description": "开源的跨平台视频剪辑器（M0 技术验证阶段）",
+  "description": "开源的跨平台视频剪辑器（M1 里程碑：时间线编辑 / 预览 / 素材 / 导出）",
   "license": "MIT",
   "packageManager": "pnpm@10.22.0",
   "scripts": {

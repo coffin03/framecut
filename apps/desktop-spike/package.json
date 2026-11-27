@@ -1,6 +1,6 @@
 {
   "name": "@framecut/desktop-spike",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "FrameCut 桌面端（Electron 壳：本地草稿存储、FFmpeg 导出与代理）",
   "author": "FrameCut",

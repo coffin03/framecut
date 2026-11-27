@@ -1,0 +1,73 @@
+{
+  "name": "@framecut/desktop-spike",
+  "version": "0.0.1",
+  "private": true,
+  "description": "FrameCut 桌面端（Electron 壳：本地草稿存储、FFmpeg 导出与代理）",
+  "author": "FrameCut",
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build:web": "pnpm --filter @framecut/web build",
+    "pack": "pnpm build:web && electron-builder --dir",
+    "dist": "pnpm build:web && electron-builder --win nsis portable"
+  },
+  "dependencies": {
+    "ffmpeg-static": "^5.2.0"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8",
+    "resedit": "^3.1.1"
+  },
+  "build": {
+    "appId": "com.framecut.app",
+    "productName": "FrameCut",
+    "copyright": "Copyright © 2026 FrameCut",
+    "asar": true,
+    "npmRebuild": false,
+    "afterPack": "afterPack.cjs",
+    "directories": {
+      "output": "release"
+    },
+    "asarUnpack": [
+      "**/node_modules/ffmpeg-static/**"
+    ],
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "exportPipeline.cjs",
+      "storage.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "FrameCut",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "artifactName": "FrameCut-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "FrameCut-Portable-${version}.${ext}"
+    }
+  }
+}

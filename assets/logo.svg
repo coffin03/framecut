@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" role="img" aria-label="FrameCut">
+  <defs>
+    <linearGradient id="fcA" x1="4" y1="4" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6aa8ff" />
+      <stop offset="1" stop-color="#3b62ff" />
+    </linearGradient>
+    <linearGradient id="fcB" x1="18" y1="20" x2="44" y2="46" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#a17bff" />
+      <stop offset="1" stop-color="#6a3df5" />
+    </linearGradient>
+    <linearGradient id="fcSheen" x1="24" y1="0" x2="24" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff" stop-opacity="0.18" />
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="fcTile">
+      <rect width="48" height="48" rx="13" />
+    </clipPath>
+  </defs>
+
+  <!-- 被斜切为两块的画框：左上蓝、右下紫，中间留出切口 -->
+  <g clip-path="url(#fcTile)">
+    <rect width="48" height="48" fill="#0d1017" />
+    <path d="M0 0H48L0 48V0Z" fill="url(#fcA)" />
+    <path d="M48 0L0 48H48V0Z" fill="url(#fcB)" />
+    <path d="M49 0L1 48" stroke="#0d1017" stroke-width="2.2" stroke-linecap="round" />
+    <rect width="48" height="48" fill="url(#fcSheen)" />
+  </g>
+  <rect x="0.75" y="0.75" width="46.5" height="46.5" rx="12.25" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1.5" />
+
+  <!-- 取景框四角 -->
+  <g stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13.5 19.5V13.5H19.5" />
+    <path d="M28.5 13.5H34.5V19.5" />
+    <path d="M34.5 28.5V34.5H28.5" />
+    <path d="M19.5 34.5H13.5V28.5" />
+  </g>
+
+  <!-- 播放三角 -->
+  <path d="M21.2 17.4L31.8 24L21.2 30.6V17.4Z" fill="#ffffff" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round" />
+</svg>

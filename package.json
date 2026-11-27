@@ -1,0 +1,29 @@
+{
+  "name": "framecut",
+  "version": "0.0.1",
+  "private": true,
+  "description": "开源的跨平台视频剪辑器（M0 技术验证阶段）",
+  "license": "MIT",
+  "packageManager": "pnpm@10.22.0",
+  "scripts": {
+    "dev": "pnpm --filter @framecut/web dev",
+    "build": "pnpm --filter @framecut/web build",
+    "preview": "pnpm --filter @framecut/web preview",
+    "dev:spike": "pnpm --filter @framecut/web-spike dev",
+    "build:spike": "pnpm --filter @framecut/web-spike build",
+    "assets": "node scripts/make-assets.mjs",
+    "desktop": "pnpm --filter @framecut/desktop-spike start",
+    "desktop:pack": "pnpm --filter @framecut/desktop-spike pack",
+    "desktop:dist": "pnpm --filter @framecut/desktop-spike dist"
+  },
+  "devDependencies": {
+    "ffmpeg-static": "^5.2.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild",
+      "ffmpeg-static"
+    ]
+  }
+}

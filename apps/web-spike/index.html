@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FrameCut M0 技术验证</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">FC</span>
+        <div>
+          <h1>FrameCut</h1>
+          <p>M0 · 架构可行性验证</p>
+        </div>
+      </div>
+      <div class="env" id="env-badge">检测环境…</div>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-panel="decode">1. 解码</button>
+      <button class="tab" data-panel="compose">2. 合成</button>
+      <button class="tab" data-panel="export">3. Web 导出</button>
+      <button class="tab" data-panel="desktop">4. 桌面 / FFmpeg</button>
+    </nav>
+
+    <main>
+      <section class="panel active" id="panel-decode">
+        <div class="panel-head">
+          <div>
+            <h2>解码：mp4box.js + WebCodecs</h2>
+            <p>验证大文件解封装、逐帧解码、随机定位与内存占用。</p>
+          </div>
+          <div class="actions">
+            <input type="file" id="decode-file" accept="video/mp4,video/quicktime" hidden />
+            <button class="btn" id="decode-pick">选择本地 MP4</button>
+            <button class="btn ghost" id="decode-sample">示例 1080p</button>
+            <button class="btn ghost" id="decode-sample-4k">示例 4K</button>
+          </div>
+        </div>
+
+        <div class="stage">
+          <canvas id="decode-canvas" width="960" height="540"></canvas>
+          <div class="stage-hint" id="decode-hint">选择视频后开始测量</div>
+        </div>
+
+        <div class="stat-grid" id="decode-stats"></div>
+        <pre class="log" id="decode-log"></pre>
+      </section>
+
+      <section class="panel" id="panel-compose">
+        <div class="panel-head">
+          <div>
+            <h2>合成：PixiJS / WebGL</h2>
+            <p>3 个 1080p 图层做变换、透明度和混合模式动画，观察帧率稳定性。</p>
+          </div>
+          <div class="actions">
+            <button class="btn" id="compose-run">开始 6 秒压测</button>
+          </div>
+        </div>
+
+        <div class="stage">
+          <div id="compose-host" class="compose-host">
+            <div class="stage-hint">点击「开始压测」</div>
+          </div>
+        </div>
+
+        <div class="stat-grid" id="compose-stats"></div>
+        <pre class="log" id="compose-log"></pre>
+      </section>
+
+      <section class="panel" id="panel-export">
+        <div class="panel-head">
+          <div>
+            <h2>Web 导出：VideoEncoder + AudioEncoder + mp4-muxer</h2>
+            <p>浏览器内合成并编码 MP4，检查音画同步、耗时与文件可播放性。</p>
+          </div>
+          <div class="actions">
+            <button class="btn" id="export-run">开始导出</button>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <label>分辨率
+            <select id="export-size">
+              <option value="1920x1080">1920 × 1080</option>
+              <option value="1280x720">1280 × 720</option>
+              <option value="3840x2160">3840 × 2160</option>
+            </select>
+          </label>
+          <label>时长（秒）<input id="export-duration" type="number" value="5" min="1" max="30" /></label>
+          <label>帧率<input id="export-fps" type="number" value="30" min="15" max="60" /></label>
+          <label>码率（Mbps）<input id="export-bitrate" type="number" value="8" min="1" max="40" /></label>
+        </div>
+
+        <div class="progress"><div class="bar" id="export-bar"></div></div>
+
+        <div class="stage">
+          <div id="export-host" class="compose-host">
+            <div class="stage-hint">导出完成后可在此预览</div>
+          </div>
+        </div>
+
+        <div class="stat-grid" id="export-stats"></div>
+        <div class="download" id="export-download"></div>
+        <pre class="log" id="export-log"></pre>
+      </section>
+
+      <section class="panel" id="panel-desktop">
+        <div class="panel-head">
+          <div>
+            <h2>桌面端：Electron + FFmpeg</h2>
+            <p>验证原生 FFmpeg 调用、编码器可用性，以及与 Web 后端的一致性。</p>
+          </div>
+          <div class="actions">
+            <button class="btn" id="desktop-probe">检测 FFmpeg</button>
+            <button class="btn ghost" id="desktop-render">渲染 5 秒测试片</button>
+          </div>
+        </div>
+
+        <div class="notice" id="desktop-notice"></div>
+        <div class="stat-grid" id="desktop-stats"></div>
+        <pre class="log" id="desktop-log"></pre>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
